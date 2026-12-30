@@ -11,228 +11,141 @@
     body { -webkit-tap-highlight-color: transparent; padding-bottom: 76px; }
     .line-green { background-color: #06C755; }
     .line-green-text { color: #06C755; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
   </style>
 </head>
 <body class="bg-gray-100 text-gray-800 font-sans">
 
 <script>
-  // ==========================================
-  // ★ 請貼回你原本的 3 組金鑰 ★
-  // ==========================================
+  // ★ 請貼回你原本的 3 組金鑰，分類名稱也可自行增減 ★
   const CONFIG = {
     SUPABASE_URL: "https://sepprdcfopiuetluhmkk.supabase.co",
     SUPABASE_KEY: "sb_publishable_OXA23s1mGPWZt9xNDS1GWA_shFgKW3r",
     LIFF_ID: "2013483619-ssOEXXOt",
-    ADMIN_PASSWORD: "1225" // 管理員後台預設密碼，可自行修改
+    ADMIN_PASSWORD: "1225",
+    CATEGORIES: ["未分類", "藥妝", "超市", "伴手禮", "超商", "雜貨服飾", "其他"]
   };
-  // ==========================================
 </script>
 
-  <!-- 全站置頂：鎖單狀態與倒數橫幅 -->
-  <div id="lockBanner" class="sticky top-0 z-30 px-4 py-2 text-center text-sm font-bold shadow-sm transition-colors bg-emerald-600 text-white">
-    載入系統狀態中...
-  </div>
+  <div id="lockBanner" class="sticky top-0 z-30 px-4 py-2 text-center text-sm font-bold shadow-sm transition-colors bg-emerald-600 text-white">載入系統狀態中...</div>
 
-  <!-- 頂部使用者資訊列 -->
   <header class="bg-white px-4 py-3 shadow-sm flex items-center justify-between">
-    <div class="flex items-center gap-2">
-      <span class="text-lg font-extrabold text-gray-900">🛍️ 群組代購點單</span>
-    </div>
+    <div class="flex items-center gap-2"><span class="text-lg font-extrabold text-gray-900">🛍️ 群組代購點單</span></div>
     <div class="flex items-center gap-2">
       <img id="userAvatar" src="https://via.placeholder.com/32" class="w-7 h-7 rounded-full object-cover hidden border border-gray-200" alt="avatar" />
       <span id="userNameBadge" class="text-xs font-semibold bg-gray-100 text-gray-700 px-2.5 py-1 rounded-full">登入中...</span>
     </div>
   </header>
 
-  <!-- 主內容區 -->
   <main class="max-w-lg mx-auto p-3 space-y-4">
-
-    <!-- 分頁 1：大家點了什麼（群組即時動態牆） -->
     <section id="tab-feed" class="space-y-3">
-      <div class="flex gap-2">
-        <input id="feedSearch" type="text" placeholder="搜尋商品名稱、買家或備註..." oninput="renderFeed()"
-          class="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-      </div>
-      <div id="feedList" class="space-y-3">
-        <div class="text-center text-gray-400 py-10 text-sm">載入中...</div>
-      </div>
+      <input id="feedSearch" type="text" placeholder="搜尋商品名稱、買家或備註..." oninput="renderFeed()" class="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+      <div id="feedCatBar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+      <div id="feedList" class="space-y-3"><div class="text-center text-gray-400 py-10 text-sm">載入中...</div></div>
     </section>
 
-    <!-- 分頁 2：我要喊單（上傳新商品） -->
     <section id="tab-new" class="hidden bg-white rounded-2xl p-4 shadow-sm space-y-4">
       <h2 class="font-bold text-base text-gray-800">📸 上傳商品圖片喊單</h2>
-
       <div>
         <label class="block text-xs font-semibold text-gray-600 mb-1.5">商品圖片（必填）</label>
         <label for="imageInput" class="flex flex-col items-center justify-center w-full h-44 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer bg-gray-50 hover:bg-gray-100 overflow-hidden relative">
-          <div id="uploadPlaceholder" class="text-center p-4">
-            <div class="text-3xl mb-1">📷</div>
-            <p class="text-xs text-gray-500">點擊拍照或從相簿選擇圖片</p>
-          </div>
+          <div id="uploadPlaceholder" class="text-center p-4"><div class="text-3xl mb-1">📷</div><p class="text-xs text-gray-500">點擊拍照或從相簿選擇圖片</p></div>
           <img id="imagePreview" class="hidden w-full h-full object-contain" alt="預覽圖" />
           <input id="imageInput" type="file" accept="image/*" class="hidden" onchange="handleImageSelect(event)" />
         </label>
       </div>
-
       <div>
         <label class="block text-xs font-semibold text-gray-600 mb-1">商品簡稱（選填，輸入時會自動檢查是否已有同款）</label>
-        <input id="newTitle" type="text" placeholder="例如：白色帆布包、抹茶餅乾" oninput="checkSimilarItems()"
-          class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <input id="newTitle" type="text" placeholder="例如：白色帆布包、抹茶餅乾" oninput="checkSimilarItems()" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
       </div>
-
-      <!-- ★ 新增：相似商品即時提示區 ★ -->
       <div id="similarItemsBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2">
         <div class="text-xs font-bold text-amber-800">💡 群組裡已有相似商品，要直接跟單嗎？（點圖可放大確認）</div>
         <div id="similarItemsList" class="space-y-2"></div>
       </div>
-
       <div class="grid grid-cols-3 gap-3">
         <div class="col-span-1">
           <label class="block text-xs font-semibold text-gray-600 mb-1">數量</label>
-          <input id="newQty" type="number" min="1" value="1"
-            class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-center font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input id="newQty" type="number" min="1" value="1" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-center font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         </div>
         <div class="col-span-2">
           <label class="block text-xs font-semibold text-gray-600 mb-1">規格／備註（選填）</label>
-          <input id="newNote" type="text" placeholder="顏色、尺寸、上限金額..."
-            class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input id="newNote" type="text" placeholder="顏色、尺寸、上限金額..." class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         </div>
       </div>
-
-      <button id="submitNewBtn" onclick="submitNewOrder()"
-        class="w-full line-green text-white font-bold py-3 rounded-xl shadow active:scale-[0.98] transition disabled:opacity-50">
-        送出喊單
-      </button>
+      <button id="submitNewBtn" onclick="submitNewOrder()" class="w-full line-green text-white font-bold py-3 rounded-xl shadow active:scale-[0.98] transition disabled:opacity-50">送出喊單</button>
     </section>
 
-    <!-- 分頁 3：我的訂單 -->
-    <section id="tab-mine" class="hidden space-y-3">
-      <div id="myOrderList" class="space-y-3"></div>
-    </section>
+    <section id="tab-mine" class="hidden space-y-3"><div id="myOrderList" class="space-y-3"></div></section>
 
-    <!-- 分頁 4：管理員後台 -->
     <section id="tab-admin" class="hidden space-y-4">
-      <!-- 密碼鎖定畫面 -->
       <div id="adminLoginBox" class="bg-white rounded-2xl p-6 shadow-sm text-center space-y-3">
         <div class="text-3xl">🔐</div>
         <h2 class="font-bold text-gray-800">管理員後台登入</h2>
-        <input id="adminPwdInput" type="password" inputmode="numeric" placeholder="請輸入管理員密碼"
-          class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-center text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-        <button onclick="loginAdmin()" class="w-full bg-gray-900 text-white font-bold py-2.5 rounded-xl text-sm">
-          進入後台
-        </button>
+        <input id="adminPwdInput" type="password" inputmode="numeric" placeholder="請輸入管理員密碼" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-center text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <button onclick="loginAdmin()" class="w-full bg-gray-900 text-white font-bold py-2.5 rounded-xl text-sm">進入後台</button>
       </div>
 
-      <!-- 管理員操作區 -->
       <div id="adminPanel" class="hidden space-y-4">
-        <!-- 鎖單控制卡片 -->
         <div class="bg-white rounded-2xl p-4 shadow-sm space-y-3">
           <div class="flex items-center justify-between">
             <span class="font-bold text-sm">🔒 手動立即鎖定取消按鈕</span>
-            <button id="toggleLockBtn" onclick="toggleManualLock()"
-              class="px-4 py-1.5 rounded-full text-xs font-bold text-white bg-gray-400">
-              切換中...
-            </button>
+            <button id="toggleLockBtn" onclick="toggleManualLock()" class="px-4 py-1.5 rounded-full text-xs font-bold text-white bg-gray-400">切換中...</button>
           </div>
           <div class="border-t pt-3 space-y-2">
             <label class="block text-xs font-semibold text-gray-600">⏰ 指定自動鎖定時間（結單時間）</label>
             <div class="flex gap-2">
-              <input id="lockAtInput" type="datetime-local"
-                class="flex-1 border border-gray-200 rounded-xl px-2.5 py-2 text-xs" />
+              <input id="lockAtInput" type="datetime-local" class="flex-1 border border-gray-200 rounded-xl px-2.5 py-2 text-xs" />
               <button onclick="saveLockTime()" class="bg-emerald-600 text-white px-3 py-2 rounded-xl text-xs font-bold">儲存</button>
               <button onclick="clearLockTime()" class="bg-gray-200 text-gray-700 px-3 py-2 rounded-xl text-xs font-bold">清除</button>
             </div>
           </div>
         </div>
 
-        <!-- 統計與匯出 -->
         <div class="bg-white rounded-2xl p-4 shadow-sm space-y-3">
           <div id="adminStats" class="grid grid-cols-3 gap-2 text-center"></div>
-          <button onclick="exportCSV()" class="w-full bg-blue-600 text-white font-bold py-2.5 rounded-xl text-xs">
-            📥 匯出採購對帳清單 (CSV)
-          </button>
+          <button onclick="exportCSV()" class="w-full bg-blue-600 text-white font-bold py-2.5 rounded-xl text-xs">📥 匯出採購對帳清單 (CSV)</button>
         </div>
 
-        <!-- ★ 新增：一鍵合併重複商品卡片 ★ -->
         <div class="bg-white rounded-2xl p-4 shadow-sm space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-sm">🔀 合併重複商品</span>
-            <span class="text-[11px] text-gray-400">看圖比對防誤合</span>
-          </div>
+          <div class="flex items-center justify-between"><span class="font-bold text-sm">🔀 合併重複商品</span><span class="text-[11px] text-gray-400">看圖比對防誤合</span></div>
           <div class="space-y-2 text-xs">
-            <div>
-              <label class="block text-gray-500 mb-1">1. 要合併掉的重複商品（合併後移除）</label>
-              <select id="mergeSourceSelect" onchange="updateMergePreview()"
-                class="w-full border border-gray-200 rounded-xl px-2.5 py-2 bg-gray-50"></select>
-            </div>
-            <div>
-              <label class="block text-gray-500 mb-1">2. 要保留的主商品（訂單將全數併入此項）</label>
-              <select id="mergeTargetSelect" onchange="updateMergePreview()"
-                class="w-full border border-gray-200 rounded-xl px-2.5 py-2 bg-gray-50"></select>
-            </div>
+            <div><label class="block text-gray-500 mb-1">1. 要合併掉的重複商品（合併後移除）</label><select id="mergeSourceSelect" onchange="updateMergePreview()" class="w-full border border-gray-200 rounded-xl px-2.5 py-2 bg-gray-50"></select></div>
+            <div><label class="block text-gray-500 mb-1">2. 要保留的主商品（訂單將全數併入此項）</label><select id="mergeTargetSelect" onchange="updateMergePreview()" class="w-full border border-gray-200 rounded-xl px-2.5 py-2 bg-gray-50"></select></div>
           </div>
-          <!-- 雙圖預覽比對區 -->
           <div id="mergePreview" class="hidden grid grid-cols-2 gap-2 pt-1">
-            <div class="bg-red-50 border border-red-200 rounded-xl p-2 text-center space-y-1">
-              <div class="text-[10px] font-bold text-red-600">將移除（來源）</div>
-              <img id="mergeSourceImg" src="" onclick="openLightbox(this.src)" class="w-full h-24 object-cover rounded-lg cursor-pointer bg-white" />
-            </div>
-            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2 text-center space-y-1">
-              <div class="text-[10px] font-bold text-emerald-700">將保留（目標）</div>
-              <img id="mergeTargetImg" src="" onclick="openLightbox(this.src)" class="w-full h-24 object-cover rounded-lg cursor-pointer bg-white" />
-            </div>
+            <div class="bg-red-50 border border-red-200 rounded-xl p-2 text-center space-y-1"><div class="text-[10px] font-bold text-red-600">將移除（來源）</div><img id="mergeSourceImg" src="" onclick="openLightbox(this.src)" class="w-full h-24 object-cover rounded-lg cursor-pointer bg-white" /></div>
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2 text-center space-y-1"><div class="text-[10px] font-bold text-emerald-700">將保留（目標）</div><img id="mergeTargetImg" src="" onclick="openLightbox(this.src)" class="w-full h-24 object-cover rounded-lg cursor-pointer bg-white" /></div>
           </div>
-          <button id="mergeBtn" onclick="mergeDuplicateItems()"
-            class="w-full bg-amber-500 text-white font-bold py-2.5 rounded-xl text-xs active:scale-[0.98] transition disabled:opacity-50">
-            一鍵合併商品
-          </button>
+          <button id="mergeBtn" onclick="mergeDuplicateItems()" class="w-full bg-amber-500 text-white font-bold py-2.5 rounded-xl text-xs active:scale-[0.98] transition disabled:opacity-50">一鍵合併商品</button>
         </div>
 
-        <!-- 採購清單篩選與勾選 -->
         <div class="space-y-2">
           <div class="flex gap-2">
             <button onclick="setAdminFilter('all')" id="filter-all" class="flex-1 py-1.5 rounded-lg text-xs font-bold bg-gray-900 text-white">全部</button>
             <button onclick="setAdminFilter('unpurchased')" id="filter-unpurchased" class="flex-1 py-1.5 rounded-lg text-xs font-bold bg-white text-gray-600 border">未購買</button>
             <button onclick="setAdminFilter('purchased')" id="filter-purchased" class="flex-1 py-1.5 rounded-lg text-xs font-bold bg-white text-gray-600 border">已購買</button>
           </div>
-          <input id="adminSearch" type="text" placeholder="搜尋買家、商品或備註..." oninput="renderAdminOrders()"
-            class="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs" />
+          <div id="adminCatBar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+          <input id="adminSearch" type="text" placeholder="搜尋買家、商品或備註..." oninput="renderAdminOrders()" class="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs" />
           <div id="adminOrderList" class="space-y-2"></div>
         </div>
       </div>
     </section>
-
   </main>
 
-  <!-- 底部 4 分頁導覽列 -->
   <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex justify-around py-2 z-30 text-xs font-medium">
-    <button onclick="switchTab('feed')" id="nav-feed" class="flex flex-col items-center gap-0.5 line-green-text font-bold">
-      <span class="text-lg">🔥</span><span>大家點什麼</span>
-    </button>
-    <button onclick="switchTab('new')" id="nav-new" class="flex flex-col items-center gap-0.5 text-gray-500">
-      <span class="text-lg">➕</span><span>我要喊單</span>
-    </button>
-    <button onclick="switchTab('mine')" id="nav-mine" class="flex flex-col items-center gap-0.5 text-gray-500">
-      <span class="text-lg">🧾</span><span>我的訂單</span>
-    </button>
-    <button onclick="switchTab('admin')" id="nav-admin" class="flex flex-col items-center gap-0.5 text-gray-500">
-      <span class="text-lg">⚙️</span><span>管理員</span>
-    </button>
+    <button onclick="switchTab('feed')" id="nav-feed" class="flex flex-col items-center gap-0.5 line-green-text font-bold"><span class="text-lg">🔥</span><span>大家點什麼</span></button>
+    <button onclick="switchTab('new')" id="nav-new" class="flex flex-col items-center gap-0.5 text-gray-500"><span class="text-lg">➕</span><span>我要喊單</span></button>
+    <button onclick="switchTab('mine')" id="nav-mine" class="flex flex-col items-center gap-0.5 text-gray-500"><span class="text-lg">🧾</span><span>我的訂單</span></button>
+    <button onclick="switchTab('admin')" id="nav-admin" class="flex flex-col items-center gap-0.5 text-gray-500"><span class="text-lg">⚙️</span><span>管理員</span></button>
   </nav>
 
-  <!-- 自訂跟單 Modal -->
   <div id="followModal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl w-full max-w-sm p-4 space-y-3">
       <h3 class="font-bold text-base">✍️ 自訂跟單數量／備註</h3>
       <p id="followItemTitle" class="text-xs text-gray-500"></p>
-      <div>
-        <label class="block text-xs font-semibold text-gray-600 mb-1">數量</label>
-        <input id="followQty" type="number" min="1" value="1" class="w-full border rounded-xl px-3 py-2 text-sm font-bold" />
-      </div>
-      <div>
-        <label class="block text-xs font-semibold text-gray-600 mb-1">備註（選填）</label>
-        <input id="followNote" type="text" placeholder="顏色、尺寸..." class="w-full border rounded-xl px-3 py-2 text-sm" />
-      </div>
+      <div><label class="block text-xs font-semibold text-gray-600 mb-1">數量</label><input id="followQty" type="number" min="1" value="1" class="w-full border rounded-xl px-3 py-2 text-sm font-bold" /></div>
+      <div><label class="block text-xs font-semibold text-gray-600 mb-1">備註（選填）</label><input id="followNote" type="text" placeholder="顏色、尺寸..." class="w-full border rounded-xl px-3 py-2 text-sm" /></div>
       <div class="flex gap-2 pt-2">
         <button onclick="closeFollowModal()" class="flex-1 bg-gray-100 text-gray-700 py-2.5 rounded-xl text-sm font-bold">取消</button>
         <button onclick="confirmFollowOrder()" class="flex-1 line-green text-white py-2.5 rounded-xl text-sm font-bold">確認跟單</button>
@@ -240,29 +153,18 @@
     </div>
   </div>
 
-  <!-- 圖片放大燈箱 -->
   <div id="lightbox" onclick="this.classList.add('hidden')" class="fixed inset-0 bg-black/90 z-50 hidden items-center justify-center p-4">
     <img id="lightboxImg" src="" class="max-w-full max-h-full rounded-lg object-contain" alt="放大圖" />
   </div>
-
-  <!-- Toast 提示 -->
   <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 bg-gray-900/90 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg z-50 hidden transition-opacity"></div>
 
 <script>
-  // 初始化 Supabase
   const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
-
-  // 全域狀態
   let currentUser = { line_user_id: "", display_name: "訪客", picture_url: "" };
   let settings = { is_locked: false, lock_at: null };
-  let items = [];
-  let orders = [];
-  let selectedFileBlob = null;
-  let activeFollowItemId = null;
-  let adminLoggedIn = false;
-  let adminFilter = "all";
+  let items = [], orders = [], selectedFileBlob = null, activeFollowItemId = null;
+  let adminLoggedIn = false, adminFilter = "all", feedCatFilter = "全部", adminCatFilter = "全部";
 
-  // 啟動流程
   window.addEventListener("DOMContentLoaded", async () => {
     await initLiffAuth();
     await fetchAllData();
@@ -270,20 +172,12 @@
     setInterval(updateLockBanner, 1000);
   });
 
-  // 1. LIFF 自動登入
   async function initLiffAuth() {
     try {
       await liff.init({ liffId: CONFIG.LIFF_ID });
-      if (!liff.isLoggedIn()) {
-        liff.login();
-        return;
-      }
+      if (!liff.isLoggedIn()) { liff.login(); return; }
       const profile = await liff.getProfile();
-      currentUser = {
-        line_user_id: profile.userId,
-        display_name: profile.displayName,
-        picture_url: profile.pictureUrl || ""
-      };
+      currentUser = { line_user_id: profile.userId, display_name: profile.displayName, picture_url: profile.pictureUrl || "" };
       document.getElementById("userNameBadge").textContent = currentUser.display_name;
       if (currentUser.picture_url) {
         const img = document.getElementById("userAvatar");
@@ -291,7 +185,6 @@
         img.classList.remove("hidden");
       }
     } catch (err) {
-      console.warn("LIFF 啟動失敗（可能為本機測試或金鑰未填）：", err);
       let guestId = localStorage.getItem("daigou_guest_id");
       let guestName = localStorage.getItem("daigou_guest_name");
       if (!guestId) {
@@ -305,33 +198,22 @@
     }
   }
 
-  // 免費以買家身分發送下單通知到群組
   async function sendLineGroupMessage(text) {
-    try {
-      if (typeof liff !== "undefined" && liff.isInClient()) {
-        await liff.sendMessages([{ type: "text", text }]);
-      }
-    } catch (e) {
-      console.log("無法自動發送群組訊息：", e);
-    }
+    try { if (typeof liff !== "undefined" && liff.isInClient()) await liff.sendMessages([{ type: "text", text }]); } catch (e) {}
   }
 
-  // 2. 讀取 Supabase 所有資料
   async function fetchAllData() {
     const [setRes, itemRes, orderRes] = await Promise.all([
       sb.from("settings").select("*").eq("id", 1).single(),
       sb.from("items").select("*").order("created_at", { ascending: false }),
       sb.from("orders").select("*").order("created_at", { ascending: true })
     ]);
-
     if (setRes.data) settings = setRes.data;
     if (itemRes.data) items = itemRes.data;
     if (orderRes.data) orders = orderRes.data;
-
     renderAll();
   }
 
-  // 3. 開啟 Realtime 即時監聽
   function subscribeRealtime() {
     sb.channel("daigou-realtime")
       .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, fetchAllData)
@@ -359,9 +241,7 @@
         banner.className = "sticky top-0 z-30 px-4 py-2 text-center text-xs font-bold shadow-sm bg-red-600 text-white";
         banner.textContent = "🔒 已超過結單時間（取消按鈕已鎖定）";
       } else {
-        const hrs = Math.floor(diff / 3600000);
-        const mins = Math.floor((diff % 3600000) / 60000);
-        const secs = Math.floor((diff % 60000) / 1000);
+        const hrs = Math.floor(diff / 3600000), mins = Math.floor((diff % 3600000) / 60000), secs = Math.floor((diff % 60000) / 1000);
         banner.className = "sticky top-0 z-30 px-4 py-2 text-center text-xs font-bold shadow-sm bg-amber-500 text-white";
         banner.textContent = `⏰ 距離鎖定取消剩餘：${hrs}時 ${mins}分 ${secs}秒`;
       }
@@ -371,31 +251,22 @@
     banner.textContent = "🟢 開放喊單中（尚未鎖單，未購買前可自由取消）";
   }
 
-  // ★ 新增功能 1：輸入名稱即時比對相似商品 ★
   function checkSimilarItems() {
     const raw = document.getElementById("newTitle").value.trim().toLowerCase();
     const box = document.getElementById("similarItemsBox");
     const listEl = document.getElementById("similarItemsList");
+    if (raw.length < 1) { box.classList.add("hidden"); return; }
 
-    if (raw.length < 1) {
-      box.classList.add("hidden");
-      return;
-    }
-
-    // 只比對目前有人點的活躍商品（排除「未命名商品」）
     const activeItems = items.filter(item => {
       const hasOrders = orders.some(o => o.item_id === item.id);
       const t = (item.title || "").trim();
       return hasOrders && t && t !== "未命名商品";
     });
-
-    // 支援完整包含、空白分詞、以及中文 2 字以上重疊比對
     const tokens = raw.split(/\s+/).filter(Boolean);
     const matches = activeItems.filter(item => {
       const title = item.title.toLowerCase();
       if (title.includes(raw) || (title.length >= 2 && raw.includes(title))) return true;
       if (tokens.some(tk => tk.length >= 2 && title.includes(tk))) return true;
-      // 中文雙字詞重疊檢查（例如「宇治抹茶餅」匹配「抹茶餅乾」）
       if (raw.length >= 2) {
         for (let i = 0; i < raw.length - 1; i++) {
           const bigram = raw.slice(i, i + 2);
@@ -403,49 +274,25 @@
         }
       }
       return false;
-    }).slice(0, 3); // 最多顯示 3 筆最相關的，避免佔滿手機螢幕
+    }).slice(0, 3);
 
-    if (matches.length === 0) {
-      box.classList.add("hidden");
-      return;
-    }
-
+    if (matches.length === 0) { box.classList.add("hidden"); return; }
     listEl.innerHTML = matches.map(item => {
       const totalQty = orders.filter(o => o.item_id === item.id).reduce((s, o) => s + o.quantity, 0);
-      return `
-        <div class="bg-white rounded-xl p-2 flex items-center gap-2.5 border border-amber-200">
-          <img src="${item.image_url}" onclick="openLightbox('${item.image_url}')"
-            class="w-12 h-12 rounded-lg object-cover bg-gray-100 flex-shrink-0 cursor-pointer" />
-          <div class="flex-1 min-w-0">
-            <div class="font-bold text-xs text-gray-900 truncate">${escapeHtml(item.title)}</div>
-            <div class="text-[11px] text-gray-500">目前共 ${totalQty} 件</div>
-          </div>
-          <button type="button" onclick="followSimilarItem('${item.id}', '${escapeJs(item.title)}')"
-            class="line-green text-white text-xs font-bold px-2.5 py-1.5 rounded-lg flex-shrink-0 active:scale-95 transition">
-            改跟此商品
-          </button>
-        </div>
-      `;
+      return `<div class="bg-white rounded-xl p-2 flex items-center gap-2.5 border border-amber-200">
+        <img src="${item.image_url}" onclick="openLightbox('${item.image_url}')" class="w-12 h-12 rounded-lg object-cover bg-gray-100 flex-shrink-0 cursor-pointer" />
+        <div class="flex-1 min-w-0"><div class="font-bold text-xs text-gray-900 truncate">${escapeHtml(item.title)}</div><div class="text-[11px] text-gray-500">目前共 ${totalQty} 件</div></div>
+        <button type="button" onclick="followSimilarItem('${item.id}', '${escapeJs(item.title)}')" class="line-green text-white text-xs font-bold px-2.5 py-1.5 rounded-lg flex-shrink-0 active:scale-95 transition">改跟此商品</button>
+      </div>`;
     }).join("");
-
     box.classList.remove("hidden");
   }
 
-  // 直接跟單相似商品（套用表單目前的數量與備註）
   async function followSimilarItem(itemId, itemTitle) {
     const qty = parseInt(document.getElementById("newQty").value) || 1;
     const note = document.getElementById("newNote").value.trim();
-
-    const { error } = await sb.from("orders").insert({
-      item_id: itemId,
-      line_user_id: currentUser.line_user_id,
-      display_name: currentUser.display_name,
-      quantity: qty,
-      note: note,
-      is_plus_one: true
-    });
+    const { error } = await sb.from("orders").insert({ item_id: itemId, line_user_id: currentUser.line_user_id, display_name: currentUser.display_name, quantity: qty, note, is_plus_one: true });
     if (error) return alert("跟單失敗：" + error.message);
-
     await sendLineGroupMessage(`🙋‍♂️ 我已跟單：${itemTitle} x${qty}${note ? `（${note}）` : ""}`);
     showToast("✅ 已直接跟單，不用重複開單！");
     resetNewOrderForm();
@@ -463,7 +310,6 @@
     document.getElementById("similarItemsBox").classList.add("hidden");
   }
 
-  // 圖片前端壓縮
   function handleImageSelect(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -474,10 +320,8 @@
         const canvas = document.createElement("canvas");
         const MAX = 1000;
         let w = img.width, h = img.height;
-        if (w > h && w > MAX) { h *= MAX / w; w = MAX; }
-        else if (h > MAX) { w *= MAX / h; h = MAX; }
-        canvas.width = w;
-        canvas.height = h;
+        if (w > h && w > MAX) { h *= MAX / w; w = MAX; } else if (h > MAX) { w *= MAX / h; h = MAX; }
+        canvas.width = w; canvas.height = h;
         canvas.getContext("2d").drawImage(img, 0, 0, w, h);
         canvas.toBlob((blob) => {
           selectedFileBlob = blob;
@@ -492,183 +336,114 @@
     reader.readAsDataURL(file);
   }
 
-  // 送出新喊單
   async function submitNewOrder() {
     if (!selectedFileBlob) return showToast("請先選擇商品圖片！");
     const qty = parseInt(document.getElementById("newQty").value) || 1;
     const title = document.getElementById("newTitle").value.trim() || "未命名商品";
     const note = document.getElementById("newNote").value.trim();
-
     const btn = document.getElementById("submitNewBtn");
-    btn.disabled = true;
-    btn.textContent = "上傳圖片與送出中...";
-
+    btn.disabled = true; btn.textContent = "上傳圖片與送出中...";
     try {
       const fileName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
       const { error: upErr } = await sb.storage.from("order-images").upload(fileName, selectedFileBlob, { contentType: "image/jpeg" });
       if (upErr) throw upErr;
-
       const { data: pubData } = sb.storage.from("order-images").getPublicUrl(fileName);
-      const imageUrl = pubData.publicUrl;
-
-      const { data: itemData, error: itemErr } = await sb.from("items").insert({
-        image_url: imageUrl,
-        title: title,
-        created_by: currentUser.display_name
-      }).select().single();
+      const { data: itemData, error: itemErr } = await sb.from("items").insert({ image_url: pubData.publicUrl, title, category: "未分類", created_by: currentUser.display_name }).select().single();
       if (itemErr) throw itemErr;
-
-      const { error: ordErr } = await sb.from("orders").insert({
-        item_id: itemData.id,
-        line_user_id: currentUser.line_user_id,
-        display_name: currentUser.display_name,
-        quantity: qty,
-        note: note,
-        is_plus_one: false
-      });
+      const { error: ordErr } = await sb.from("orders").insert({ item_id: itemData.id, line_user_id: currentUser.line_user_id, display_name: currentUser.display_name, quantity: qty, note, is_plus_one: false });
       if (ordErr) throw ordErr;
-
       await sendLineGroupMessage(`🛍️ 我已喊單：${title} x${qty}${note ? `（${note}）` : ""}`);
       showToast("✅ 喊單成功！");
       resetNewOrderForm();
       switchTab("feed");
-    } catch (err) {
-      alert("送出失敗：" + err.message);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = "送出喊單";
-    }
+    } catch (err) { alert("送出失敗：" + err.message); }
+    finally { btn.disabled = false; btn.textContent = "送出喊單"; }
   }
 
-  // 一鍵 +1 跟單
   async function quickPlusOne(itemId, itemTitle) {
-    const { error } = await sb.from("orders").insert({
-      item_id: itemId,
-      line_user_id: currentUser.line_user_id,
-      display_name: currentUser.display_name,
-      quantity: 1,
-      note: "",
-      is_plus_one: true
-    });
+    const { error } = await sb.from("orders").insert({ item_id: itemId, line_user_id: currentUser.line_user_id, display_name: currentUser.display_name, quantity: 1, note: "", is_plus_one: true });
     if (error) return alert("跟單失敗：" + error.message);
     await sendLineGroupMessage(`🙋‍♂️ 我已跟單 +1：${itemTitle}`);
     showToast("✅ 已成功 +1！");
   }
 
-  // 自訂跟單 Modal
   function openFollowModal(itemId, itemTitle) {
     activeFollowItemId = itemId;
     document.getElementById("followItemTitle").textContent = "跟單商品：" + itemTitle;
     document.getElementById("followQty").value = 1;
     document.getElementById("followNote").value = "";
     const m = document.getElementById("followModal");
-    m.classList.remove("hidden");
-    m.classList.add("flex");
+    m.classList.remove("hidden"); m.classList.add("flex");
   }
-
   function closeFollowModal() {
     const m = document.getElementById("followModal");
-    m.classList.add("hidden");
-    m.classList.remove("flex");
+    m.classList.add("hidden"); m.classList.remove("flex");
   }
 
   async function confirmFollowOrder() {
     const qty = parseInt(document.getElementById("followQty").value) || 1;
     const note = document.getElementById("followNote").value.trim();
     const item = items.find(i => i.id === activeFollowItemId);
-    const { error } = await sb.from("orders").insert({
-      item_id: activeFollowItemId,
-      line_user_id: currentUser.line_user_id,
-      display_name: currentUser.display_name,
-      quantity: qty,
-      note: note,
-      is_plus_one: true
-    });
+    const { error } = await sb.from("orders").insert({ item_id: activeFollowItemId, line_user_id: currentUser.line_user_id, display_name: currentUser.display_name, quantity: qty, note, is_plus_one: true });
     if (error) return alert("跟單失敗：" + error.message);
     closeFollowModal();
     await sendLineGroupMessage(`🙋‍♂️ 我已跟單：${item?.title || "商品"} x${qty}${note ? `（${note}）` : ""}`);
     showToast("✅ 自訂跟單成功！");
   }
 
-  // 取消自己的訂單
   async function cancelMyOrder(orderId) {
     if (!confirm("確定要取消這筆訂單嗎？")) return;
     const { error } = await sb.from("orders").delete().eq("id", orderId);
-    if (error) {
-      alert("無法取消（可能已鎖單或管理員已購買）：" + error.message);
-    } else {
-      showToast("🗑️ 已取消訂單");
-    }
+    if (error) alert("無法取消（可能已鎖單或管理員已購買）：" + error.message);
+    else showToast("🗑️ 已取消訂單");
   }
 
-  // 管理員：勾選／取消「已購買」
   async function togglePurchased(orderId, currentVal) {
     const nextVal = !currentVal;
-    const { error } = await sb.from("orders").update({
-      is_purchased: nextVal,
-      purchased_at: nextVal ? new Date().toISOString() : null
-    }).eq("id", orderId);
+    const { error } = await sb.from("orders").update({ is_purchased: nextVal, purchased_at: nextVal ? new Date().toISOString() : null }).eq("id", orderId);
     if (error) alert("更新失敗：" + error.message);
   }
 
-  // 管理員：手動鎖單切換
+  async function updateItemCategory(itemId, newCat) {
+    const { error } = await sb.from("items").update({ category: newCat }).eq("id", itemId);
+    if (error) alert("更新分類失敗：" + error.message);
+    else showToast(`🏷️ 已改為「${newCat}」`);
+  }
+
   async function toggleManualLock() {
     const { error } = await sb.from("settings").update({ is_locked: !settings.is_locked }).eq("id", 1);
     if (error) alert("更新失敗：" + error.message);
   }
-
   async function saveLockTime() {
     const val = document.getElementById("lockAtInput").value;
     if (!val) return showToast("請先選擇日期與時間");
-    const iso = new Date(val).toISOString();
-    const { error } = await sb.from("settings").update({ lock_at: iso }).eq("id", 1);
+    const { error } = await sb.from("settings").update({ lock_at: new Date(val).toISOString() }).eq("id", 1);
     if (!error) showToast("⏰ 已更新自動鎖定時間");
   }
-
   async function clearLockTime() {
     const { error } = await sb.from("settings").update({ lock_at: null }).eq("id", 1);
-    if (!error) {
-      document.getElementById("lockAtInput").value = "";
-      showToast("已清除自動鎖定時間");
-    }
+    if (!error) { document.getElementById("lockAtInput").value = ""; showToast("已清除自動鎖定時間"); }
   }
 
-  // ★ 新增功能 2：管理員後台合併重複商品 ★
   function renderMergeSelectors() {
     const activeItems = items.filter(item => orders.some(o => o.item_id === item.id));
-    const srcSel = document.getElementById("mergeSourceSelect");
-    const tgtSel = document.getElementById("mergeTargetSelect");
-    const prevSrc = srcSel.value;
-    const prevTgt = tgtSel.value;
-
-    const optionsHtml = [`<option value="">-- 請選擇商品 --</option>`]
-      .concat(activeItems.map(item => {
-        const qty = orders.filter(o => o.item_id === item.id).reduce((s, o) => s + o.quantity, 0);
-        const label = `[共${qty}件] ${item.title || "未命名商品"} (開單: ${item.created_by || "?"})`;
-        return `<option value="${item.id}">${escapeHtml(label)}</option>`;
-      })).join("");
-
-    srcSel.innerHTML = optionsHtml;
-    tgtSel.innerHTML = optionsHtml;
-
-    // 盡量保留管理員剛選的選項
+    const srcSel = document.getElementById("mergeSourceSelect"), tgtSel = document.getElementById("mergeTargetSelect");
+    const prevSrc = srcSel.value, prevTgt = tgtSel.value;
+    const optionsHtml = [`<option value="">-- 請選擇商品 --</option>`].concat(activeItems.map(item => {
+      const qty = orders.filter(o => o.item_id === item.id).reduce((s, o) => s + o.quantity, 0);
+      return `<option value="${item.id}">${escapeHtml(`[${item.category || "未分類"}][共${qty}件] ${item.title || "未命名商品"}`)}</option>`;
+    })).join("");
+    srcSel.innerHTML = optionsHtml; tgtSel.innerHTML = optionsHtml;
     if (activeItems.some(i => String(i.id) === prevSrc)) srcSel.value = prevSrc;
     if (activeItems.some(i => String(i.id) === prevTgt)) tgtSel.value = prevTgt;
     updateMergePreview();
   }
 
   function updateMergePreview() {
-    const srcId = document.getElementById("mergeSourceSelect").value;
-    const tgtId = document.getElementById("mergeTargetSelect").value;
+    const srcId = document.getElementById("mergeSourceSelect").value, tgtId = document.getElementById("mergeTargetSelect").value;
     const preview = document.getElementById("mergePreview");
-
-    if (!srcId || !tgtId) {
-      preview.classList.add("hidden");
-      return;
-    }
-
-    const srcItem = items.find(i => String(i.id) === srcId);
-    const tgtItem = items.find(i => String(i.id) === tgtId);
+    if (!srcId || !tgtId) { preview.classList.add("hidden"); return; }
+    const srcItem = items.find(i => String(i.id) === srcId), tgtItem = items.find(i => String(i.id) === tgtId);
     if (srcItem && tgtItem) {
       document.getElementById("mergeSourceImg").src = srcItem.image_url || "";
       document.getElementById("mergeTargetImg").src = tgtItem.image_url || "";
@@ -677,187 +452,118 @@
   }
 
   async function mergeDuplicateItems() {
-    const srcId = document.getElementById("mergeSourceSelect").value;
-    const tgtId = document.getElementById("mergeTargetSelect").value;
-
+    const srcId = document.getElementById("mergeSourceSelect").value, tgtId = document.getElementById("mergeTargetSelect").value;
     if (!srcId || !tgtId) return showToast("請先選擇「來源」與「目標」商品");
     if (srcId === tgtId) return showToast("❌ 不能選擇同一個商品進行合併");
-
-    const srcItem = items.find(i => String(i.id) === srcId);
-    const tgtItem = items.find(i => String(i.id) === tgtId);
+    const srcItem = items.find(i => String(i.id) === srcId), tgtItem = items.find(i => String(i.id) === tgtId);
     const moveCount = orders.filter(o => String(o.item_id) === srcId).length;
-
-    const ok = confirm(
-      `確定要合併嗎？\n\n` +
-      `【移除】${srcItem?.title || "未命名商品"}（共 ${moveCount} 筆訂單）\n` +
-      `【併入】${tgtItem?.title || "未命名商品"}\n\n` +
-      `合併後將無法復原。`
-    );
-    if (!ok) return;
-
+    if (!confirm(`確定要合併嗎？\n\n【移除】${srcItem?.title || "未命名商品"}（共 ${moveCount} 筆訂單）\n【併入】${tgtItem?.title || "未命名商品"}\n\n合併後將無法復原。`)) return;
     const btn = document.getElementById("mergeBtn");
-    btn.disabled = true;
-    btn.textContent = "合併處理中...";
-
+    btn.disabled = true; btn.textContent = "合併處理中...";
     try {
-      // 1. 將來源商品底下的所有訂單改指到目標商品
-      const { error: updErr } = await sb.from("orders")
-        .update({ item_id: tgtId })
-        .eq("item_id", srcId);
+      const { error: updErr } = await sb.from("orders").update({ item_id: tgtId }).eq("item_id", srcId);
       if (updErr) throw updErr;
-
-      // 2. 刪除已無訂單的來源商品卡
       await sb.from("items").delete().eq("id", srcId);
-
       document.getElementById("mergeSourceSelect").value = "";
       document.getElementById("mergeTargetSelect").value = "";
       document.getElementById("mergePreview").classList.add("hidden");
-
       await fetchAllData();
       showToast(`✅ 已成功將 ${moveCount} 筆訂單合併！`);
-    } catch (err) {
-      alert("合併失敗：" + err.message);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = "一鍵合併商品";
-    }
+    } catch (err) { alert("合併失敗：" + err.message); }
+    finally { btn.disabled = false; btn.textContent = "一鍵合併商品"; }
   }
 
-  // 畫面渲染總管
-  function renderAll() {
-    updateLockBanner();
-    renderFeed();
-    renderMyOrders();
-    if (adminLoggedIn) renderAdminPanel();
+  function renderCatBar(containerId, currentCat, onClickFnName) {
+    const cats = ["全部", ...CONFIG.CATEGORIES];
+    document.getElementById(containerId).innerHTML = cats.map(c => {
+      const active = c === currentCat;
+      return `<button onclick="${onClickFnName}('${escapeJs(c)}')" class="px-3 py-1 rounded-full text-xs font-bold flex-shrink-0 border ${active ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-gray-600 border-gray-200"}">${escapeHtml(c)}</button>`;
+    }).join("");
   }
 
-  // 渲染分頁 1：大家點了什麼
+  function setFeedCat(c) { feedCatFilter = c; renderFeed(); }
+  function setAdminCat(c) { adminCatFilter = c; renderAdminOrders(); }
+
+  function renderAll() { updateLockBanner(); renderFeed(); renderMyOrders(); if (adminLoggedIn) renderAdminPanel(); }
+
   function renderFeed() {
+    renderCatBar("feedCatBar", feedCatFilter, "setFeedCat");
     const q = document.getElementById("feedSearch").value.trim().toLowerCase();
     const container = document.getElementById("feedList");
-
     const filteredItems = items.filter(item => {
       const itemOrders = orders.filter(o => o.item_id === item.id);
       if (itemOrders.length === 0) return false;
+      const cat = item.category || "未分類";
+      if (feedCatFilter !== "全部" && cat !== feedCatFilter) return false;
       if (!q) return true;
-      const inTitle = (item.title || "").toLowerCase().includes(q);
-      const inOrders = itemOrders.some(o =>
-        (o.display_name || "").toLowerCase().includes(q) || (o.note || "").toLowerCase().includes(q)
-      );
-      return inTitle || inOrders;
+      return (item.title || "").toLowerCase().includes(q) || cat.toLowerCase().includes(q) || itemOrders.some(o => (o.display_name || "").toLowerCase().includes(q) || (o.note || "").toLowerCase().includes(q));
     });
-
-    if (filteredItems.length === 0) {
-      container.innerHTML = `<div class="text-center text-gray-400 py-12 text-sm">目前還沒有喊單紀錄，快去「我要喊單」搶頭香吧！</div>`;
-      return;
-    }
-
+    if (filteredItems.length === 0) { container.innerHTML = `<div class="text-center text-gray-400 py-12 text-sm">目前此分類還沒有喊單紀錄</div>`; return; }
     container.innerHTML = filteredItems.map(item => {
       const itemOrders = orders.filter(o => o.item_id === item.id);
       const totalQty = itemOrders.reduce((sum, o) => sum + o.quantity, 0);
       const purchasedQty = itemOrders.filter(o => o.is_purchased).reduce((sum, o) => sum + o.quantity, 0);
-
+      const cat = item.category || "未分類";
       const buyerTags = itemOrders.map(o => {
         const isMe = o.line_user_id === currentUser.line_user_id;
-        const badgeStyle = o.is_purchased
-          ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-          : (isMe ? "bg-blue-50 text-blue-700 border-blue-200" : "bg-gray-100 text-gray-700 border-gray-200");
-        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border ${badgeStyle}">
-          ${o.is_purchased ? "✓ " : ""}${escapeHtml(o.display_name)} x${o.quantity}${o.note ? `(${escapeHtml(o.note)})` : ""}
-        </span>`;
+        const badgeStyle = o.is_purchased ? "bg-emerald-100 text-emerald-800 border-emerald-300" : (isMe ? "bg-blue-50 text-blue-700 border-blue-200" : "bg-gray-100 text-gray-700 border-gray-200");
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border ${badgeStyle}">${o.is_purchased ? "✓ " : ""}${escapeHtml(o.display_name)} x${o.quantity}${o.note ? `(${escapeHtml(o.note)})` : ""}</span>`;
       }).join("");
-
-      return `
-        <div class="bg-white rounded-2xl shadow-sm overflow-hidden border border-gray-100">
-          <div class="flex gap-3 p-3">
-            <img src="${item.image_url}" onclick="openLightbox('${item.image_url}')"
-              class="w-24 h-24 rounded-xl object-cover bg-gray-100 flex-shrink-0 cursor-pointer" alt="商品圖" />
-            <div class="flex-1 min-w-0 flex flex-col justify-between">
-              <div>
-                <div class="flex items-start justify-between gap-2">
-                  <h3 class="font-bold text-sm text-gray-900 truncate">${escapeHtml(item.title || "未命名商品")}</h3>
-                  <span class="bg-emerald-50 text-emerald-700 text-xs font-extrabold px-2 py-0.5 rounded-full flex-shrink-0">共 ${totalQty} 件</span>
-                </div>
-                <p class="text-[11px] text-gray-400 mt-0.5">採購進度：已買 ${purchasedQty} / ${totalQty} 件</p>
+      return `<div class="bg-white rounded-2xl shadow-sm overflow-hidden border border-gray-100">
+        <div class="flex gap-3 p-3">
+          <img src="${item.image_url}" onclick="openLightbox('${item.image_url}')" class="w-24 h-24 rounded-xl object-cover bg-gray-100 flex-shrink-0 cursor-pointer" alt="商品圖" />
+          <div class="flex-1 min-w-0 flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-1.5">
+                <h3 class="font-bold text-sm text-gray-900 truncate">${escapeHtml(item.title || "未命名商品")}</h3>
+                <span class="bg-emerald-50 text-emerald-700 text-xs font-extrabold px-2 py-0.5 rounded-full flex-shrink-0">共 ${totalQty} 件</span>
               </div>
-              <div class="flex gap-2 mt-2">
-                <button onclick="quickPlusOne('${item.id}', '${escapeJs(item.title || "商品")}')"
-                  class="flex-1 line-green text-white text-xs font-bold py-2 rounded-xl active:scale-95 transition">
-                  +1 跟單
-                </button>
-                <button onclick="openFollowModal('${item.id}', '${escapeJs(item.title || "商品")}')"
-                  class="px-3 bg-gray-100 text-gray-700 text-xs font-bold py-2 rounded-xl active:scale-95 transition">
-                  自訂
-                </button>
+              <div class="flex items-center gap-1.5 mt-1">
+                <span class="bg-purple-50 text-purple-700 text-[10px] font-bold px-1.5 py-0.5 rounded">${escapeHtml(cat)}</span>
+                <span class="text-[11px] text-gray-400">已買 ${purchasedQty} / ${totalQty} 件</span>
               </div>
             </div>
-          </div>
-          <div class="px-3 pb-3 flex flex-wrap gap-1.5 border-t border-gray-50 pt-2">
-            ${buyerTags}
+            <div class="flex gap-2 mt-2"><button onclick="quickPlusOne('${item.id}', '${escapeJs(item.title || "商品")}')" class="flex-1 line-green text-white text-xs font-bold py-2 rounded-xl active:scale-95 transition">+1 跟單</button><button onclick="openFollowModal('${item.id}', '${escapeJs(item.title || "商品")}')" class="px-3 bg-gray-100 text-gray-700 text-xs font-bold py-2 rounded-xl active:scale-95 transition">自訂</button></div>
           </div>
         </div>
-      `;
+        <div class="px-3 pb-3 flex flex-wrap gap-1.5 border-t border-gray-50 pt-2">${buyerTags}</div>
+      </div>`;
     }).join("");
   }
 
-  // 渲染分頁 3：我的訂單
   function renderMyOrders() {
     const container = document.getElementById("myOrderList");
     const myOrders = orders.filter(o => o.line_user_id === currentUser.line_user_id).reverse();
     const locked = isCurrentlyLocked();
-
-    if (myOrders.length === 0) {
-      container.innerHTML = `<div class="text-center text-gray-400 py-12 text-sm">你目前還沒有下任何訂單喔！</div>`;
-      return;
-    }
-
+    if (myOrders.length === 0) { container.innerHTML = `<div class="text-center text-gray-400 py-12 text-sm">你目前還沒有下任何訂單喔！</div>`; return; }
     container.innerHTML = myOrders.map(o => {
       const item = items.find(i => i.id === o.item_id) || {};
       const canCancel = !locked && !o.is_purchased;
-
-      return `
-        <div class="bg-white rounded-2xl p-3 shadow-sm flex gap-3 items-center border border-gray-100">
-          <img src="${item.image_url || ""}" onclick="openLightbox('${item.image_url || ""}')"
-            class="w-16 h-16 rounded-xl object-cover bg-gray-100 flex-shrink-0 cursor-pointer" />
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-1.5">
-              <span class="font-bold text-sm truncate">${escapeHtml(item.title || "未命名商品")}</span>
-              ${o.is_purchased ? `<span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-1.5 py-0.5 rounded">✓ 已購買</span>` : ""}
-            </div>
-            <p class="text-xs text-gray-600 mt-0.5">數量：<b>${o.quantity}</b> ${o.note ? `｜備註：${escapeHtml(o.note)}` : ""}</p>
-            <p class="text-[10px] text-gray-400 mt-0.5">${new Date(o.created_at).toLocaleString("zh-TW")}</p>
-          </div>
-          <div>
-            ${canCancel
-              ? `<button onclick="cancelMyOrder('${o.id}')" class="bg-red-50 text-red-600 border border-red-200 text-xs font-bold px-3 py-1.5 rounded-xl">取消</button>`
-              : `<span class="text-[11px] font-bold text-gray-400 bg-gray-100 px-2.5 py-1.5 rounded-xl">${o.is_purchased ? "已購買" : "已鎖定"}</span>`
-            }
-          </div>
+      return `<div class="bg-white rounded-2xl p-3 shadow-sm flex gap-3 items-center border border-gray-100">
+        <img src="${item.image_url || ""}" onclick="openLightbox('${item.image_url || ""}')" class="w-16 h-16 rounded-xl object-cover bg-gray-100 flex-shrink-0 cursor-pointer" />
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-1.5"><span class="font-bold text-sm truncate">${escapeHtml(item.title || "未命名商品")}</span>${o.is_purchased ? `<span class="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-1.5 py-0.5 rounded">✓ 已購買</span>` : ""}</div>
+          <p class="text-xs text-gray-600 mt-0.5">數量：<b>${o.quantity}</b> ${o.note ? `｜備註：${escapeHtml(o.note)}` : ""}</p>
+          <p class="text-[10px] text-gray-400 mt-0.5">${new Date(o.created_at).toLocaleString("zh-TW")}</p>
         </div>
-      `;
+        <div>${canCancel ? `<button onclick="cancelMyOrder('${o.id}')" class="bg-red-50 text-red-600 border border-red-200 text-xs font-bold px-3 py-1.5 rounded-xl">取消</button>` : `<span class="text-[11px] font-bold text-gray-400 bg-gray-100 px-2.5 py-1.5 rounded-xl">${o.is_purchased ? "已購買" : "已鎖定"}</span>`}</div>
+      </div>`;
     }).join("");
   }
 
-  // 管理員登入與後台渲染
   function loginAdmin() {
-    const pwd = document.getElementById("adminPwdInput").value;
-    if (pwd === CONFIG.ADMIN_PASSWORD) {
+    if (document.getElementById("adminPwdInput").value === CONFIG.ADMIN_PASSWORD) {
       adminLoggedIn = true;
       document.getElementById("adminLoginBox").classList.add("hidden");
       document.getElementById("adminPanel").classList.remove("hidden");
       renderAdminPanel();
-    } else {
-      showToast("❌ 密碼錯誤");
-    }
+    } else showToast("❌ 密碼錯誤");
   }
 
   function setAdminFilter(f) {
     adminFilter = f;
     ["all", "unpurchased", "purchased"].forEach(k => {
-      const btn = document.getElementById("filter-" + k);
-      btn.className = k === f
-        ? "flex-1 py-1.5 rounded-lg text-xs font-bold bg-gray-900 text-white"
-        : "flex-1 py-1.5 rounded-lg text-xs font-bold bg-white text-gray-600 border";
+      document.getElementById("filter-" + k).className = k === f ? "flex-1 py-1.5 rounded-lg text-xs font-bold bg-gray-900 text-white" : "flex-1 py-1.5 rounded-lg text-xs font-bold bg-white text-gray-600 border";
     });
     renderAdminOrders();
   }
@@ -865,120 +571,64 @@
   function renderAdminPanel() {
     const lockBtn = document.getElementById("toggleLockBtn");
     lockBtn.textContent = settings.is_locked ? "目前：已鎖定（點此解鎖）" : "目前：未鎖定（點此鎖定）";
-    lockBtn.className = settings.is_locked
-      ? "px-3 py-1.5 rounded-full text-xs font-bold text-white bg-red-600"
-      : "px-3 py-1.5 rounded-full text-xs font-bold text-white bg-emerald-600";
-
-    const totalOrders = orders.length;
-    const totalQty = orders.reduce((s, o) => s + o.quantity, 0);
-    const boughtQty = orders.filter(o => o.is_purchased).reduce((s, o) => s + o.quantity, 0);
-    document.getElementById("adminStats").innerHTML = `
-      <div class="bg-gray-50 rounded-xl p-2"><div class="text-[11px] text-gray-500">總筆數</div><div class="font-extrabold text-base">${totalOrders}</div></div>
-      <div class="bg-gray-50 rounded-xl p-2"><div class="text-[11px] text-gray-500">總件數</div><div class="font-extrabold text-base">${totalQty}</div></div>
-      <div class="bg-emerald-50 rounded-xl p-2"><div class="text-[11px] text-emerald-700">已買件數</div><div class="font-extrabold text-base text-emerald-700">${boughtQty}</div></div>
-    `;
-
+    lockBtn.className = settings.is_locked ? "px-3 py-1.5 rounded-full text-xs font-bold text-white bg-red-600" : "px-3 py-1.5 rounded-full text-xs font-bold text-white bg-emerald-600";
+    const totalOrders = orders.length, totalQty = orders.reduce((s, o) => s + o.quantity, 0), boughtQty = orders.filter(o => o.is_purchased).reduce((s, o) => s + o.quantity, 0);
+    document.getElementById("adminStats").innerHTML = `<div class="bg-gray-50 rounded-xl p-2"><div class="text-[11px] text-gray-500">總筆數</div><div class="font-extrabold text-base">${totalOrders}</div></div><div class="bg-gray-50 rounded-xl p-2"><div class="text-[11px] text-gray-500">總件數</div><div class="font-extrabold text-base">${totalQty}</div></div><div class="bg-emerald-50 rounded-xl p-2"><div class="text-[11px] text-emerald-700">已買件數</div><div class="font-extrabold text-base text-emerald-700">${boughtQty}</div></div>`;
     renderMergeSelectors();
     renderAdminOrders();
   }
 
   function renderAdminOrders() {
+    renderCatBar("adminCatBar", adminCatFilter, "setAdminCat");
     const q = document.getElementById("adminSearch").value.trim().toLowerCase();
     const list = orders.filter(o => {
       if (adminFilter === "purchased" && !o.is_purchased) return false;
       if (adminFilter === "unpurchased" && o.is_purchased) return false;
       const item = items.find(i => i.id === o.item_id) || {};
+      const cat = item.category || "未分類";
+      if (adminCatFilter !== "全部" && cat !== adminCatFilter) return false;
       if (!q) return true;
-      return (o.display_name || "").toLowerCase().includes(q)
-        || (o.note || "").toLowerCase().includes(q)
-        || (item.title || "").toLowerCase().includes(q);
+      return (o.display_name || "").toLowerCase().includes(q) || (o.note || "").toLowerCase().includes(q) || (item.title || "").toLowerCase().includes(q) || cat.toLowerCase().includes(q);
     });
-
     const container = document.getElementById("adminOrderList");
-    if (list.length === 0) {
-      container.innerHTML = `<div class="text-center text-gray-400 py-8 text-xs">無符合條件的訂單</div>`;
-      return;
-    }
-
+    if (list.length === 0) { container.innerHTML = `<div class="text-center text-gray-400 py-8 text-xs">無符合條件的訂單</div>`; return; }
     container.innerHTML = list.map(o => {
       const item = items.find(i => i.id === o.item_id) || {};
-      return `
-        <div class="bg-white rounded-xl p-3 shadow-sm flex items-center gap-3 border ${o.is_purchased ? "border-emerald-300 bg-emerald-50/30" : "border-gray-100"}">
-          <input type="checkbox" ${o.is_purchased ? "checked" : ""} onchange="togglePurchased('${o.id}', ${o.is_purchased})"
-            class="w-5 h-5 accent-emerald-600 rounded cursor-pointer flex-shrink-0" />
-          <img src="${item.image_url || ""}" onclick="openLightbox('${item.image_url || ""}')"
-            class="w-12 h-12 rounded-lg object-cover bg-gray-100 flex-shrink-0 cursor-pointer" />
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-1.5">
-              <span class="font-bold text-xs text-gray-900">${escapeHtml(o.display_name)}</span>
-              <span class="text-xs font-extrabold text-emerald-700">x${o.quantity}</span>
-              ${o.is_plus_one ? `<span class="text-[10px] bg-blue-100 text-blue-700 px-1 rounded">+1</span>` : ""}
-            </div>
-            <div class="text-xs text-gray-600 truncate">${escapeHtml(item.title || "未命名商品")}${o.note ? `（${escapeHtml(o.note)}）` : ""}</div>
-          </div>
+      const cat = item.category || "未分類";
+      const catOpts = CONFIG.CATEGORIES.map(c => `<option value="${escapeHtml(c)}" ${c === cat ? "selected" : ""}>${escapeHtml(c)}</option>`).join("");
+      return `<div class="bg-white rounded-xl p-3 shadow-sm flex items-center gap-2.5 border ${o.is_purchased ? "border-emerald-300 bg-emerald-50/30" : "border-gray-100"}">
+        <input type="checkbox" ${o.is_purchased ? "checked" : ""} onchange="togglePurchased('${o.id}', ${o.is_purchased})" class="w-5 h-5 accent-emerald-600 rounded cursor-pointer flex-shrink-0" />
+        <img src="${item.image_url || ""}" onclick="openLightbox('${item.image_url || ""}')" class="w-12 h-12 rounded-lg object-cover bg-gray-100 flex-shrink-0 cursor-pointer" />
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-1.5"><span class="font-bold text-xs text-gray-900 truncate">${escapeHtml(o.display_name)}</span><span class="text-xs font-extrabold text-emerald-700">x${o.quantity}</span>${o.is_plus_one ? `<span class="text-[10px] bg-blue-100 text-blue-700 px-1 rounded">+1</span>` : ""}</div>
+          <div class="text-xs text-gray-600 truncate">${escapeHtml(item.title || "未命名商品")}${o.note ? `（${escapeHtml(o.note)}）` : ""}</div>
         </div>
-      `;
+        <select onchange="updateItemCategory('${item.id}', this.value)" class="text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200 rounded-lg px-1.5 py-1 flex-shrink-0">${catOpts}</select>
+      </div>`;
     }).join("");
   }
 
-  // 匯出 CSV（含 BOM 解決 Excel 中文亂碼）
   function exportCSV() {
-    const headers = ["下單時間", "買家名稱", "商品名稱", "數量", "備註", "是否為+1", "採購狀態", "圖片網址"];
+    const headers = ["下單時間", "分類", "買家名稱", "商品名稱", "數量", "備註", "是否為+1", "採購狀態", "圖片網址"];
     const rows = orders.map(o => {
       const item = items.find(i => i.id === o.item_id) || {};
-      return [
-        new Date(o.created_at).toLocaleString("zh-TW"),
-        o.display_name,
-        item.title || "",
-        o.quantity,
-        o.note || "",
-        o.is_plus_one ? "是" : "否",
-        o.is_purchased ? "已購買" : "未購買",
-        item.image_url || ""
-      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(",");
+      return [new Date(o.created_at).toLocaleString("zh-TW"), item.category || "未分類", o.display_name, item.title || "", o.quantity, o.note || "", o.is_plus_one ? "是" : "否", o.is_purchased ? "已購買" : "未購買", item.image_url || ""].map(v => `"${String(v).replace(/"/g, '""')}"`).join(",");
     });
-
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `代購對帳清單_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
+    const blob = new Blob(["\uFEFF" + [headers.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `代購對帳清單_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
   }
 
-  // 切換底部 4 分頁
   function switchTab(tab) {
     ["feed", "new", "mine", "admin"].forEach(t => {
       document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
-      const nav = document.getElementById("nav-" + t);
-      nav.className = t === tab
-        ? "flex flex-col items-center gap-0.5 line-green-text font-bold"
-        : "flex flex-col items-center gap-0.5 text-gray-500";
+      document.getElementById("nav-" + t).className = t === tab ? "flex flex-col items-center gap-0.5 line-green-text font-bold" : "flex flex-col items-center gap-0.5 text-gray-500";
     });
     if (tab === "admin" && adminLoggedIn) renderAdminPanel();
   }
-
-  function openLightbox(url) {
-    if (!url) return;
-    document.getElementById("lightboxImg").src = url;
-    const lb = document.getElementById("lightbox");
-    lb.classList.remove("hidden");
-    lb.classList.add("flex");
-  }
-
-  function showToast(msg) {
-    const t = document.getElementById("toast");
-    t.textContent = msg;
-    t.classList.remove("hidden");
-    setTimeout(() => t.classList.add("hidden"), 2200);
-  }
-
-  function escapeHtml(str) {
-    return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-  }
-  function escapeJs(str) {
-    return String(str).replace(/'/g, "\\'");
-  }
+  function openLightbox(url) { if (!url) return; document.getElementById("lightboxImg").src = url; const lb = document.getElementById("lightbox"); lb.classList.remove("hidden"); lb.classList.add("flex"); }
+  function showToast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.remove("hidden"); setTimeout(() => t.classList.add("hidden"), 2200); }
+  function escapeHtml(str) { return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m])); }
+  function escapeJs(str) { return String(str).replace(/'/g, "\\'"); }
 </script>
 </body>
 </html>
